@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>القرآن الكريم — نور الإسلام</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <style>
+    .ayah-box {
+      padding: 12px;
+      border-bottom: 1px solid var(--gold-soft);
+      line-height: 2.1;
+      font-size: 1.25rem;
+    }
+    .ayah-box:last-child { border-bottom: none; }
+    .ayah-num {
+      color: var(--gold);
+      font-weight: 800;
+      font-size: 0.95rem;
+      margin-right: 6px;
+    }
+    .surah-select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 12px;
+      background: #071A14;
+      color: var(--text);
+      border: 1px solid var(--gold-soft);
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">القرآن الكريم</div>
+      <span class="badge" id="quran-mode">أوفلاين</span>
+    </div>
+
+    <div class="card">
+      <label style="display:block; color:var(--muted); margin-bottom:6px;">اختر السورة:</label>
+      <select class="surah-select" id="surah-select"></select>
+      <div id="bookmark-info" style="color:var(--muted); font-size:0.85rem;"></div>
+    </div>
+
+    <div class="card" id="quran-reader"></div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" href="./index.html"><span class="icon">🏠</span>الرئيسية</a>
+    <a class="nav-item active" href="./quran.html"><span class="icon">📖</span>القرآن</a>
+    <a class="nav-item" href="./azkar.html"><span class="icon">🤲</span>الأذكار</a>
+    <a class="nav-item" href="./tasbih.html"><span class="icon">📿</span>السبحة</a>
+    <a class="nav-item" href="./settings.html"><span class="icon">⚙️</span>الإعدادات</a>
+  </nav>
+
+  <script src="./js/app.js"></script>
+  <script>
+    let surahs = [];
+
+    function renderSurah(index) {
+      const s = surahs[index];
+      if (!s) return;
+      const reader = document.getElementById('quran-reader');
+      reader.innerHTML = `
+        <h3 style="text-align:center; color:var(--gold); margin-bottom:10px;">سورة ${s.name}</h3>
+        ${s.ayahs.map((txt, i) => `
+          <div class="ayah-box" onclick="saveBookmark('${s.name}', ${i + 1})">
+            <span>${txt}</span>
+            <span class="ayah-num">﴿${i + 1}﴾</span>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function saveBookmark(surah, ayah) {
+      localStorage.setItem('noor_last_read', JSON.stringify({ surah, ayah }));
+      document.getElementById('bookmark-info').textContent = `تم حفظ العلامة: سورة ${surah} — آية ${ayah}`;
+    }
+
+    async function initQuran() {
+      const res = await fetch('./js/data/quran.json');
+      surahs = await res.json();
+      const select = document.getElementById('surah-select');
+      select.innerHTML = surahs.map((s, idx) => `<option value="${idx}">${s.number}. ${s.name}</option>`).join('');
+      select.onchange = () => renderSurah(Number(select.value));
+
+      const last = JSON.parse(localStorage.getItem('noor_last_read') || 'null');
+      if (last) {
+        document.getElementById('bookmark-info').textContent = `آخر قراءة: سورة ${last.surah} — آية ${last.ayah}`;
+      }
+      renderSurah(0);
+    }
+
+    initQuran();
+  </script>
+</body>
+</html>
