@@ -12,6 +12,7 @@ const ASSETS = [
   './js/app.js',
   './js/prayer.js',
   './js/data/quran.json',
+  './pho.jpg',
   './manifest.json'
 ];
 
