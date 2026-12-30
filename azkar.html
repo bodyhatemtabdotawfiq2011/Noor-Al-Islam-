@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الأذكار — نور الإسلام</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <style>
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .zekr-text { font-size: 1.05rem; line-height: 1.9; margin-bottom: 10px; }
+    .zekr-meta { display: flex; justify-content: space-between; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header"><div class="brand">الأذكار</div></div>
+
+    <div class="tabs">
+      <button class="btn" id="tab-morning">الصباح</button>
+      <button class="btn btn-outline" id="tab-evening">المساء</button>
+      <button class="btn btn-outline" id="tab-sleep">النوم</button>
+    </div>
+
+    <div id="azkar-list"></div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" href="./index.html"><span class="icon">🏠</span>الرئيسية</a>
+    <a class="nav-item" href="./quran.html"><span class="icon">📖</span>القرآن</a>
+    <a class="nav-item active" href="./azkar.html"><span class="icon">🤲</span>الأذكار</a>
+    <a class="nav-item" href="./tasbih.html"><span class="icon">📿</span>السبحة</a>
+    <a class="nav-item" href="./settings.html"><span class="icon">⚙️</span>الإعدادات</a>
+  </nav>
+
+  <script src="./js/app.js"></script>
+  <script>
+    const AZKAR = {
+      morning: [
+        { text: 'أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ.', count: 1 },
+        { text: 'اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ.', count: 1 },
+        { text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.', count: 100 },
+        { text: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ.', count: 100 }
+      ],
+      evening: [
+        { text: 'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ.', count: 1 },
+        { text: 'اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ وَإِلَيْكَ الْمَصِيرُ.', count: 1 },
+        { text: 'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.', count: 3 }
+      ],
+      sleep: [
+        { text: 'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا.', count: 1 },
+        { text: 'سُبْحَانَ اللَّهِ (33) وَالْحَمْدُ لِلَّهِ (33) وَاللَّهُ أَكْبَرُ (34).', count: 1 }
+      ]
+    };
+
+    let currentTab = 'morning';
+    const state = {};
+
+    function renderAzkar() {
+      const list = document.getElementById('azkar-list');
+      const items = AZKAR[currentTab];
+      list.innerHTML = items.map((z, idx) => `
+        <div class="card">
+          <div class="zekr-text">${z.text}</div>
+          <div class="zekr-meta">
+            <span class="badge" id="rem-${currentTab}-${idx}">المتبقي: ${z.count}</span>
+            <button class="btn" style="width:auto; padding:8px 18px;" onclick="decZekr('${currentTab}', ${idx}, ${z.count})">تسبيح</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.decZekr = (tab, idx, max) => {
+      const key = `${tab}_${idx}`;
+      if (state[key] === undefined) state[key] = max;
+      if (state[key] > 0) state[key] -= 1;
+      if (navigator.vibrate) navigator.vibrate(20);
+      document.getElementById(`rem-${tab}-${idx}`).textContent =
+        state[key] === 0 ? 'تم بحمد الله ✓' : `المتبقي: ${state[key]}`;
+    };
+
+    function setTab(tab, btnId) {
+      currentTab = tab;
+      ['tab-morning', 'tab-evening', 'tab-sleep'].forEach(id => {
+        document.getElementById(id).classList.add('btn-outline');
+      });
+      document.getElementById(btnId).classList.remove('btn-outline');
+      renderAzkar();
+    }
+
+    document.getElementById('tab-morning').onclick = () => setTab('morning', 'tab-morning');
+    document.getElementById('tab-evening').onclick = () => setTab('evening', 'tab-evening');
+    document.getElementById('tab-sleep').onclick = () => setTab('sleep', 'tab-sleep');
+
+    renderAzkar();
+  </script>
+</body>
+</html>
