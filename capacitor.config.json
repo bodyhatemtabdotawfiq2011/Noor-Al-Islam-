@@ -1,0 +1,8 @@
+{
+  "appId": "com.nooralislam.app",
+  "appName": "نور الإسلام",
+  "webDir": ".",
+  "server": {
+    "androidScheme": "https"
+  }
+}
