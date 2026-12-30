@@ -24,10 +24,28 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor & Local Notifications
+      - name: Install Capacitor CLI & Plugins
         run: |
-          npm install
-          npm install @capacitor/local-notifications@6
+          npm install --no-save @capacitor/cli@6 @capacitor/core@6 @capacitor/android@6 @capacitor/local-notifications@6
+
+      - name: Prepare web assets folder (www)
+        run: |
+          mkdir -p www
+          cp -r index.html quran.html azkar.html hadith.html tasbih.html qibla.html settings.html manifest.json sw.js css js www/ 2>/dev/null || true
+          if [ -f "pho.jpg" ]; then cp pho.jpg www/; fi
+
+      - name: Write Capacitor config pointing to www
+        run: |
+          cat > capacitor.config.json << 'EOF'
+          {
+            "appId": "com.nooralislam.app",
+            "appName": "نور الإسلام",
+            "webDir": "www",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
 
       - name: Initialize Android project if missing
         run: |
@@ -38,7 +56,6 @@ jobs:
 
       - name: Setup App Icon (pho.jpg)
         run: |
-          # تثبيت أدوات معالجة الصور لإنتاج مقاسات الأيقونة
           sudo apt-get update && sudo apt-get install -y imagemagick
           if [ -f "pho.jpg" ]; then
             RES_DIR="android/app/src/main/res"
@@ -48,7 +65,7 @@ jobs:
             convert pho.jpg -resize 96x96 "$RES_DIR/mipmap-xhdpi/ic_launcher.png"
             convert pho.jpg -resize 144x144 "$RES_DIR/mipmap-xxhdpi/ic_launcher.png"
             convert pho.jpg -resize 192x192 "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
-            
+
             convert pho.jpg -resize 48x48 "$RES_DIR/mipmap-mdpi/ic_launcher_round.png"
             convert pho.jpg -resize 72x72 "$RES_DIR/mipmap-hdpi/ic_launcher_round.png"
             convert pho.jpg -resize 96x96 "$RES_DIR/mipmap-xhdpi/ic_launcher_round.png"
@@ -74,7 +91,7 @@ jobs:
             for (const perm of perms) {
               const line = `<uses-permission android:name="${perm}" />`;
               if (!xml.includes(perm)) {
-                xml = xml.replace("<manifest", `<manifest`).replace(/(<application)/, `${line}\n    $1`);
+                xml = xml.replace(/(<application)/, `${line}\n    $1`);
               }
             }
             fs.writeFileSync(p, xml, "utf8");
