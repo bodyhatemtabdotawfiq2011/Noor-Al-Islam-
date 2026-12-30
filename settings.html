@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الإعدادات — نور الإسلام</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">الإعدادات والإشعارات</div>
+    </div>
+
+    <div class="card">
+      <h3 style="color:var(--gold); margin-bottom:10px;">إشعارات الصلاة على النبي والذكر</h3>
+      <label style="display:flex; gap:8px; align-items:center; margin-bottom:12px;">
+        <input type="checkbox" id="rem-enabled" />
+        <span>تفعيل الإشعارات</span>
+      </label>
+
+      <label style="display:block; color:var(--muted); margin-bottom:6px;">التكرار كل:</label>
+      <select id="rem-interval" style="width:100%; padding:10px; border-radius:10px; background:#071A14; color:var(--text); border:1px solid var(--gold-soft); margin-bottom:12px;">
+        <option value="5">كل 5 دقائق</option>
+        <option value="10">كل 10 دقائق</option>
+        <option value="15">كل 15 دقيقة</option>
+        <option value="30">كل 30 دقيقة</option>
+        <option value="60">كل ساعة (60 دقيقة)</option>
+        <option value="120">كل ساعتين (120 دقيقة)</option>
+      </select>
+
+      <label style="display:block; color:var(--muted); margin-bottom:6px;">صيغة الإشعار:</label>
+      <select id="rem-msg" style="width:100%; padding:10px; border-radius:10px; background:#071A14; color:var(--text); border:1px solid var(--gold-soft); margin-bottom:14px;">
+        <option value="صلِّ على النبي ﷺ">صلِّ على النبي ﷺ</option>
+        <option value="اللهم صلِّ وسلم على نبينا محمد">اللهم صلِّ وسلم على نبينا محمد</option>
+        <option value="أستغفر الله العظيم وأتوب إليه">أستغفر الله العظيم وأتوب إليه</option>
+        <option value="ALL">تنويع تلقائي</option>
+      </select>
+
+      <button class="btn" id="save-rem" style="margin-bottom:8px;">حفظ وتفعيل الإذن</button>
+      <button class="btn btn-outline" id="test-rem">تجربة الإشعار الآن</button>
+    </div>
+
+    <div class="card">
+      <h3 style="color:var(--gold); margin-bottom:10px;">الموقع الجغرافي (أوفلاين)</h3>
+      <input id="loc-name" placeholder="اسم المدينة" style="width:100%; padding:10px; border-radius:10px; background:#071A14; color:var(--text); border:1px solid var(--gold-soft); margin-bottom:8px;" />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <input id="loc-lat" placeholder="Latitude (مثال 31.124)" style="padding:10px; border-radius:10px; background:#071A14; color:var(--text); border:1px solid var(--gold-soft);" />
+        <input id="loc-lng" placeholder="Longitude (مثال 31.301)" style="padding:10px; border-radius:10px; background:#071A14; color:var(--text); border:1px solid var(--gold-soft);" />
+      </div>
+      <button class="btn" id="save-loc">حفظ الموقع</button>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" href="./index.html"><span class="icon">🏠</span>الرئيسية</a>
+    <a class="nav-item" href="./quran.html"><span class="icon">📖</span>القرآن</a>
+    <a class="nav-item" href="./azkar.html"><span class="icon">🤲</span>الأذكار</a>
+    <a class="nav-item" href="./tasbih.html"><span class="icon">📿</span>السبحة</a>
+    <a class="nav-item active" href="./settings.html"><span class="icon">⚙️</span>الإعدادات</a>
+  </nav>
+
+  <script src="./js/app.js"></script>
+  <script>
+    const cfg = AppState.getReminderConfig();
+    document.getElementById('rem-enabled').checked = cfg.enabled;
+    document.getElementById('rem-interval').value = String(cfg.intervalMinutes);
+    document.getElementById('rem-msg').value = cfg.message;
+
+    const loc = AppState.getLocation();
+    document.getElementById('loc-name').value = loc.name;
+    document.getElementById('loc-lat').value = loc.lat;
+    document.getElementById('loc-lng').value = loc.lng;
+
+    document.getElementById('save-rem').onclick = async () => {
+      await requestNotificationPermission();
+      AppState.setReminderConfig({
+        enabled: document.getElementById('rem-enabled').checked,
+        intervalMinutes: Number(document.getElementById('rem-interval').value),
+        message: document.getElementById('rem-msg').value
+      });
+      alert('تم حفظ إعدادات الإشعارات');
+    };
+
+    document.getElementById('test-rem').onclick = async () => {
+      await requestNotificationPermission();
+      showLocalReminder(document.getElementById('rem-msg').value);
+    };
+
+    document.getElementById('save-loc').onclick = () => {
+      AppState.setLocation({
+        name: document.getElementById('loc-name').value.trim() || 'نبروه - الدقهلية',
+        lat: Number(document.getElementById('loc-lat').value) || 31.124,
+        lng: Number(document.getElementById('loc-lng').value) || 31.301,
+        tz: 2
+      });
+      alert('تم حفظ الموقع');
+    };
+  </script>
+</body>
+</html>
