@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نور الإسلام</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0D2B22" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">نور الإسلام</div>
+      <span class="badge" id="loc-badge">نبروه - الدقهلية</span>
+    </div>
+
+    <div class="card hero-card">
+      <div style="color: var(--muted); font-size: 0.9rem;" id="hijri-date">التاريخ الهجري</div>
+      <div style="margin-top: 6px; font-weight: 700;" id="next-prayer-name">الصلاة القادمة</div>
+      <div class="countdown" id="countdown">--:--:--</div>
+      <div class="prayer-grid" id="prayer-grid"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong>متابعة القراءة</strong>
+        <a href="./quran.html" style="color:var(--gold); text-decoration:none; font-size:0.85rem;">فتح المصحف</a>
+      </div>
+      <div id="last-read" style="color:var(--muted); font-size:0.9rem;">لم تبدأ القراءة بعد — جاهز أوفلاين</div>
+    </div>
+
+    <div class="quick-grid">
+      <a class="quick-link" href="./quran.html">📖 القرآن الكريم</a>
+      <a class="quick-link" href="./azkar.html">🤲 الأذكار</a>
+      <a class="quick-link" href="./tasbih.html">📿 السبحة</a>
+      <a class="quick-link" href="./hadith.html">📜 الأحاديث (+100)</a>
+      <a class="quick-link" href="./qibla.html">🧭 القبلة</a>
+      <a class="quick-link" href="./settings.html">🔔 الإشعارات</a>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a class="nav-item active" href="./index.html"><span class="icon">🏠</span>الرئيسية</a>
+    <a class="nav-item" href="./quran.html"><span class="icon">📖</span>القرآن</a>
+    <a class="nav-item" href="./azkar.html"><span class="icon">🤲</span>الأذكار</a>
+    <a class="nav-item" href="./tasbih.html"><span class="icon">📿</span>السبحة</a>
+    <a class="nav-item" href="./settings.html"><span class="icon">⚙️</span>الإعدادات</a>
+  </nav>
+
+  <script src="./js/prayer.js"></script>
+  <script src="./js/app.js"></script>
+  <script>
+    const PRAYERS_AR = [
+      ['Fajr', 'الفجر'],
+      ['Sunrise', 'الشروق'],
+      ['Dhuhr', 'الظهر'],
+      ['Asr', 'العصر'],
+      ['Maghrib', 'المغرب'],
+      ['Isha', 'العشاء']
+    ];
+
+    function renderHome() {
+      const loc = AppState.getLocation();
+      document.getElementById('loc-badge').textContent = loc.name;
+
+      try {
+        const hijri = new Intl.DateTimeFormat('ar-SA-u-ca-islamic', {
+          day: 'numeric', month: 'long', year: 'numeric'
+        }).format(new Date());
+        document.getElementById('hijri-date').textContent = hijri;
+      } catch {}
+
+      const now = new Date();
+      const times = PrayerTimes.getTimes(now, loc);
+      const grid = document.getElementById('prayer-grid');
+      grid.innerHTML = PRAYERS_AR.map(([key, label]) => `
+        <div class="prayer-box" id="box-${key}">
+          <div class="name">${label}</div>
+          <div class="time">${times.formatted[key]}</div>
+        </div>
+      `).join('');
+
+      const order = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+      let nextKey = 'Fajr';
+      let nextDate = new Date(times.dates.Fajr.getTime() + 86400000);
+      for (const k of order) {
+        if (times.dates[k] > now) {
+          nextKey = k;
+          nextDate = times.dates[k];
+          break;
+        }
+      }
+      document.getElementById(`box-${nextKey}`)?.classList.add('active');
+      const arLabel = Object.fromEntries(PRAYERS_AR)[nextKey];
+      document.getElementById('next-prayer-name').textContent = `الصلاة القادمة: ${arLabel}`;
+
+      const diff = Math.max(0, nextDate - now);
+      const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
+      const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+      const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+      document.getElementById('countdown').textContent = `${h}:${m}:${s}`;
+
+      const last = JSON.parse(localStorage.getItem('noor_last_read') || 'null');
+      if (last) {
+        document.getElementById('last-read').textContent = `سورة ${last.surah} — آية ${last.ayah}`;
+      }
+    }
+
+    renderHome();
+    setInterval(renderHome, 1000);
+  </script>
+</body>
+</html>
