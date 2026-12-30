@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>القبلة — نور الإسلام</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <style>
+    .compass {
+      width: 220px; height: 220px; border-radius: 50%; margin: 18px auto;
+      border: 3px solid var(--gold); position: relative;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle, #0e382b, #071A14);
+    }
+    .needle {
+      width: 6px; height: 92px; background: linear-gradient(to top, var(--gold), #ff595e);
+      transform-origin: bottom center; position: absolute; bottom: 50%; border-radius: 999px;
+      transition: transform 0.15s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header"><div class="brand">اتجاه القبلة</div></div>
+    <div class="card" style="text-align:center;">
+      <div id="qibla-deg" class="badge">جاري الحساب...</div>
+      <div class="compass"><div class="needle" id="needle"></div></div>
+      <button class="btn" id="enable-compass">تفعيل البوصلة</button>
+    </div>
+  </div>
+  <nav class="bottom-nav">
+    <a class="nav-item" href="./index.html"><span class="icon">🏠</span>الرئيسية</a>
+    <a class="nav-item" href="./quran.html"><span class="icon">📖</span>القرآن</a>
+    <a class="nav-item" href="./azkar.html"><span class="icon">🤲</span>الأذكار</a>
+    <a class="nav-item" href="./tasbih.html"><span class="icon">📿</span>السبحة</a>
+    <a class="nav-item active" href="./settings.html"><span class="icon">⚙️</span>الإعدادات</a>
+  </nav>
+  <script src="./js/app.js"></script>
+  <script>
+    const loc = AppState.getLocation();
+    const kaabaLat = 21.4225 * Math.PI / 180;
+    const kaabaLng = 39.8262 * Math.PI / 180;
+    const lat = loc.lat * Math.PI / 180;
+    const lng = loc.lng * Math.PI / 180;
+    const y = Math.sin(kaabaLng - lng);
+    const x = Math.cos(lat) * Math.tan(kaabaLat) - Math.sin(lat) * Math.cos(kaabaLng - lng);
+    const qibla = ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    document.getElementById('qibla-deg').textContent = `زاوية القبلة: ${qibla.toFixed(1)}°`;
+    document.getElementById('needle').style.transform = `rotate(${qibla}deg)`;
+
+    document.getElementById('enable-compass').onclick = async () => {
+      if (typeof DeviceOrientationEvent?.requestPermission === 'function') {
+        await DeviceOrientationEvent.requestPermission();
+      }
+      window.addEventListener('deviceorientationabsolute', (e) => {
+        const heading = e.alpha ?? 0;
+        document.getElementById('needle').style.transform = `rotate(${qibla - heading}deg)`;
+      }, true);
+    };
+  </script>
+</body>
+</html>
