@@ -28,6 +28,22 @@ jobs:
         run: |
           npm install --no-save @capacitor/cli@6 @capacitor/core@6 @capacitor/android@6 @capacitor/local-notifications@6
 
+      - name: Download full Quran JSON (offline)
+        run: |
+          mkdir -p js/data
+          curl -fsSL --retry 3 --max-time 60 "https://api.alquran.cloud/v1/quran/quran-uthmani" -o /tmp/quran_raw.json
+          node -e '
+            const fs = require("fs");
+            const raw = JSON.parse(fs.readFileSync("/tmp/quran_raw.json", "utf8"));
+            const surahs = raw.data.surahs.map(s => ({
+              number: s.number,
+              name: s.name.replace(/^سُورَةُ\s*/, ""),
+              ayahs: s.ayahs.map(a => a.text)
+            }));
+            fs.writeFileSync("js/data/quran.json", JSON.stringify(surahs));
+            console.log("Saved surahs:", surahs.length);
+          '
+
       - name: Prepare web assets folder (www)
         run: |
           mkdir -p www
@@ -57,22 +73,29 @@ jobs:
       - name: Setup App Icon (pho.jpg)
         run: |
           sudo apt-get update && sudo apt-get install -y imagemagick
+          ICON_SRC=""
           if [ -f "pho.jpg" ]; then
-            RES_DIR="android/app/src/main/res"
-            mkdir -p "$RES_DIR/mipmap-mdpi" "$RES_DIR/mipmap-hdpi" "$RES_DIR/mipmap-xhdpi" "$RES_DIR/mipmap-xxhdpi" "$RES_DIR/mipmap-xxxhdpi"
-            convert pho.jpg -resize 48x48 "$RES_DIR/mipmap-mdpi/ic_launcher.png"
-            convert pho.jpg -resize 72x72 "$RES_DIR/mipmap-hdpi/ic_launcher.png"
-            convert pho.jpg -resize 96x96 "$RES_DIR/mipmap-xhdpi/ic_launcher.png"
-            convert pho.jpg -resize 144x144 "$RES_DIR/mipmap-xxhdpi/ic_launcher.png"
-            convert pho.jpg -resize 192x192 "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
+            ICON_SRC="pho.jpg"
+          elif [ -f "www/pho.jpg" ]; then
+            ICON_SRC="www/pho.jpg"
+          fi
 
-            convert pho.jpg -resize 48x48 "$RES_DIR/mipmap-mdpi/ic_launcher_round.png"
-            convert pho.jpg -resize 72x72 "$RES_DIR/mipmap-hdpi/ic_launcher_round.png"
-            convert pho.jpg -resize 96x96 "$RES_DIR/mipmap-xhdpi/ic_launcher_round.png"
-            convert pho.jpg -resize 144x144 "$RES_DIR/mipmap-xxhdpi/ic_launcher_round.png"
-            convert pho.jpg -resize 192x192 "$RES_DIR/mipmap-xxxhdpi/ic_launcher_round.png"
-          else
-            echo "Warning: pho.jpg not found in root directory!"
+          if [ -n "$ICON_SRC" ]; then
+            RES_DIR="android/app/src/main/res"
+            for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              mkdir -p "$RES_DIR/$d"
+              convert "$ICON_SRC" -resize 48x48 "$RES_DIR/mipmap-mdpi/ic_launcher.png"
+              convert "$ICON_SRC" -resize 72x72 "$RES_DIR/mipmap-hdpi/ic_launcher.png"
+              convert "$ICON_SRC" -resize 96x96 "$RES_DIR/mipmap-xhdpi/ic_launcher.png"
+              convert "$ICON_SRC" -resize 144x144 "$RES_DIR/mipmap-xxhdpi/ic_launcher.png"
+              convert "$ICON_SRC" -resize 192x192 "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
+
+              convert "$ICON_SRC" -resize 48x48 "$RES_DIR/mipmap-mdpi/ic_launcher_round.png"
+              convert "$ICON_SRC" -resize 72x72 "$RES_DIR/mipmap-hdpi/ic_launcher_round.png"
+              convert "$ICON_SRC" -resize 96x96 "$RES_DIR/mipmap-xhdpi/ic_launcher_round.png"
+              convert "$ICON_SRC" -resize 144x144 "$RES_DIR/mipmap-xxhdpi/ic_launcher_round.png"
+              convert "$ICON_SRC" -resize 192x192 "$RES_DIR/mipmap-xxxhdpi/ic_launcher_round.png"
+            done
           fi
 
       - name: Ensure Notification permissions in AndroidManifest.xml
@@ -101,7 +124,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew clean assembleDebug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
