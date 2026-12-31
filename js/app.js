@@ -43,10 +43,53 @@ const AppState = {
 let reminderTimer = null;
 
 async function requestNotificationPermission() {
+  const capNotif = window.Capacitor?.Plugins?.LocalNotifications;
+  if (capNotif) {
+    const res = await capNotif.requestPermissions();
+    return res.display === 'granted';
+  }
   if (!('Notification' in window)) return false;
   if (Notification.permission === 'granted') return true;
   const res = await Notification.requestPermission();
   return res === 'granted';
+}
+
+async function scheduleNativeReminders() {
+  const cfg = AppState.getReminderConfig();
+  const capNotif = window.Capacitor?.Plugins?.LocalNotifications;
+  if (!capNotif) return false;
+
+  const granted = await requestNotificationPermission();
+  if (!granted) return false;
+
+  await capNotif.createChannel({
+    id: 'noor_dhikr_channel',
+    name: 'أذكار وصلاة على النبي',
+    importance: 5,
+    vibration: true
+  });
+
+  const existing = await capNotif.getPending();
+  if (existing.notifications?.length) {
+    await capNotif.cancel({ notifications: existing.notifications });
+  }
+
+  if (!cfg.enabled) return true;
+
+  const mins = Number(cfg.intervalMinutes) || 15;
+  const now = Date.now();
+  const notifications = Array.from({ length: 24 }, (_, i) => ({
+    id: 1000 + i,
+    title: 'نور الإسلام',
+    body: cfg.message === 'ALL'
+      ? REMINDER_MESSAGES[i % REMINDER_MESSAGES.length]
+      : cfg.message,
+    channelId: 'noor_dhikr_channel',
+    schedule: { at: new Date(now + (i + 1) * mins * 60 * 1000), allowWhileIdle: true }
+  }));
+
+  await capNotif.schedule({ notifications });
+  return true;
 }
 
 function showLocalReminder(customText) {
@@ -55,12 +98,26 @@ function showLocalReminder(customText) {
     ? REMINDER_MESSAGES[Math.floor(Math.random() * REMINDER_MESSAGES.length)]
     : cfg.message);
 
+  const capNotif = window.Capacitor?.Plugins?.LocalNotifications;
+  if (capNotif) {
+    capNotif.schedule({
+      notifications: [{
+        id: 9999,
+        title: 'نور الإسلام',
+        body,
+        channelId: 'noor_dhikr_channel',
+        schedule: { at: new Date(Date.now() + 1000), allowWhileIdle: true }
+      }]
+    }).catch(() => {});
+    return;
+  }
+
   if ('Notification' in window && Notification.permission === 'granted') {
     if (navigator.serviceWorker?.controller) {
       navigator.serviceWorker.ready.then(reg => {
         reg.showNotification('نور الإسلام', {
           body,
-          icon: './manifest.json',
+          icon: './pho.jpg',
           vibrate: [180, 80, 180],
           tag: 'noor-dhikr'
         });
