@@ -22,18 +22,23 @@
     .counter-num { font-size: 3rem; font-weight: 800; color: var(--gold); text-align: center; }
     .target-text { text-align: center; color: var(--muted); font-size: 0.9rem; margin-bottom: 8px; }
     .bead-track {
-      display: flex; gap: 10px; overflow: hidden; justify-content: center;
+      display: flex; gap: 10px; justify-content: center; align-items: center;
       padding: 18px 8px; background: rgba(7,26,20,0.65); border-radius: 16px;
       border: 1px solid var(--gold-soft); margin: 14px 0;
     }
     .bead {
-      width: 28px; height: 28px; border-radius: 50%;
+      width: 34px; height: 34px; border-radius: 50%; border: none;
       background: radial-gradient(circle at 30% 30%, #f3d678, #9c7a1b);
-      box-shadow: 0 4px 10px rgba(0,0,0,0.45); transition: transform 0.15s ease;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      cursor: pointer;
     }
-    .bead.active { transform: scale(1.22); }
+    .bead.active {
+      transform: scale(1.25) translateY(-4px);
+      box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.45), 0 8px 16px rgba(0,0,0,0.55);
+    }
     .big-btn {
-      width: 170px; height: 170px; border-radius: 50%; margin: 14px auto; display: block;
+      width: 176px; height: 176px; border-radius: 50%; margin: 14px auto; display: block;
       background: radial-gradient(circle at top, #185743, #0b261d);
       border: 3px solid var(--gold); color: var(--gold); font-size: 1.3rem; font-weight: 800;
       cursor: pointer;
@@ -53,8 +58,8 @@
     </div>
 
     <div class="mode-switch">
-      <button class="btn" id="mode-beads">سبحة خرز حقيقية</button>
-      <button class="btn btn-outline" id="mode-digital">سبحة إلكترونية بزرار</button>
+      <button class="btn" id="mode-beads">سبحة خرز</button>
+      <button class="btn btn-outline" id="mode-digital">سبحة إلكترونية</button>
     </div>
 
     <div class="card">
@@ -63,8 +68,8 @@
       <div class="counter-num" id="count">0</div>
 
       <div id="beads-ui">
-        <div class="bead-track" id="bead-track"></div>
-        <button class="btn" id="tap-bead">اسحب / اضغط لتحريك الخرزة</button>
+        <div class="bead-track" id="bead-track" aria-label="خرز السبحة"></div>
+        <button class="btn" id="tap-bead">تحريك الخرزة</button>
       </div>
 
       <div id="digital-ui" style="display:none;">
@@ -94,12 +99,29 @@
       { id: 'salawat', text: 'اللهم صلِّ وسلم على نبينا محمد', target: 100 }
     ];
 
+    const BEAD_COUNT = 7;
     let current = TASBIHAT[0];
     let counts = JSON.parse(localStorage.getItem('noor_tasbih_map') || '{}');
     let total = Number(localStorage.getItem('noor_tasbih_total') || 0);
+    let activeBeadIndex = Number(localStorage.getItem('noor_bead_idx') || 3);
 
     const track = document.getElementById('bead-track');
-    track.innerHTML = Array.from({ length: 7 }, (_, i) => `<div class="bead ${i === 3 ? 'active' : ''}"></div>`).join('');
+
+    function renderBeads() {
+      track.innerHTML = Array.from({ length: BEAD_COUNT }, (_, i) =>
+        `<button type="button" class="bead ${i === activeBeadIndex ? 'active' : ''}" data-index="${i}" aria-label="خرزة ${i + 1}"></button>`
+      ).join('');
+
+      track.querySelectorAll('.bead').forEach((btn) => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.index);
+          const steps = (idx - activeBeadIndex + BEAD_COUNT) % BEAD_COUNT || 1;
+          activeBeadIndex = idx;
+          localStorage.setItem('noor_bead_idx', String(activeBeadIndex));
+          step(steps);
+        };
+      });
+    }
 
     function renderChips() {
       document.getElementById('dhikr-chips').innerHTML = TASBIHAT.map(t => `
@@ -123,34 +145,58 @@
       document.getElementById('count').textContent = c;
       document.getElementById('total-badge').textContent = `المجموع: ${total}`;
       localStorage.setItem('noor_tasbih_map', JSON.stringify(counts));
-      localStorage.setItem('noor_tasbih_total', total);
+      localStorage.setItem('noor_tasbih_total', String(total));
+
+      track.querySelectorAll('.bead').forEach((b, i) => {
+        b.classList.toggle('active', i === activeBeadIndex);
+      });
     }
 
-    function step() {
-      const next = Number(counts[current.id] || 0) + 1;
+    function step(amount = 1) {
+      const prev = Number(counts[current.id] || 0);
+      const next = prev + amount;
       counts[current.id] = next;
-      total += 1;
-      if (navigator.vibrate) navigator.vibrate(next === current.target ? [80, 50, 80] : 25);
-      const beads = [...track.children];
-      beads.forEach(b => b.classList.remove('active'));
-      beads[next % beads.length].classList.add('active');
+      total += amount;
+      if (navigator.vibrate) {
+        const crossedTarget = prev < current.target && next >= current.target;
+        navigator.vibrate(crossedTarget ? [80, 50, 80] : 25);
+      }
       syncUI();
     }
 
-    document.getElementById('tap-bead').onclick = step;
-    document.getElementById('tap-btn').onclick = step;
-    document.getElementById('reset-btn').onclick = () => { counts[current.id] = 0; syncUI(); };
+    document.getElementById('tap-bead').onclick = () => {
+      activeBeadIndex = (activeBeadIndex + 1) % BEAD_COUNT;
+      localStorage.setItem('noor_bead_idx', String(activeBeadIndex));
+      step(1);
+    };
+
+    document.getElementById('tap-btn').onclick = () => {
+      activeBeadIndex = (activeBeadIndex + 1) % BEAD_COUNT;
+      localStorage.setItem('noor_bead_idx', String(activeBeadIndex));
+      step(1);
+    };
+
+    document.getElementById('reset-btn').onclick = () => {
+      counts[current.id] = 0;
+      syncUI();
+    };
 
     document.getElementById('mode-beads').onclick = () => {
       document.getElementById('beads-ui').style.display = 'block';
       document.getElementById('digital-ui').style.display = 'none';
+      document.getElementById('mode-beads').classList.remove('btn-outline');
+      document.getElementById('mode-digital').classList.add('btn-outline');
     };
+
     document.getElementById('mode-digital').onclick = () => {
       document.getElementById('beads-ui').style.display = 'none';
       document.getElementById('digital-ui').style.display = 'block';
+      document.getElementById('mode-digital').classList.remove('btn-outline');
+      document.getElementById('mode-beads').classList.add('btn-outline');
     };
 
     renderChips();
+    renderBeads();
     syncUI();
   </script>
 </body>
