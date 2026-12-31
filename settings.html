@@ -37,8 +37,9 @@
         <option value="ALL">تنويع تلقائي</option>
       </select>
 
-      <button class="btn" id="save-rem" style="margin-bottom:8px;">حفظ وتفعيل الإذن</button>
+      <button class="btn" id="save-rem" style="margin-bottom:8px;">حفظ وجدولة الإشعارات</button>
       <button class="btn btn-outline" id="test-rem">تجربة الإشعار الآن</button>
+      <div id="rem-status" style="color:var(--muted); font-size:0.85rem; margin-top:8px;"></div>
     </div>
 
     <div class="card">
@@ -73,18 +74,21 @@
     document.getElementById('loc-lng').value = loc.lng;
 
     document.getElementById('save-rem').onclick = async () => {
-      await requestNotificationPermission();
       AppState.setReminderConfig({
         enabled: document.getElementById('rem-enabled').checked,
         intervalMinutes: Number(document.getElementById('rem-interval').value),
         message: document.getElementById('rem-msg').value
       });
-      alert('تم حفظ إعدادات الإشعارات');
+      const ok = await scheduleNativeReminders();
+      document.getElementById('rem-status').textContent = ok
+        ? 'تمت جدولة الإشعارات الأصلية على الجهاز.'
+        : 'تم الحفظ؛ تأكد من السماح بالإشعارات في إعدادات الهاتف.';
     };
 
     document.getElementById('test-rem').onclick = async () => {
       await requestNotificationPermission();
       showLocalReminder(document.getElementById('rem-msg').value);
+      document.getElementById('rem-status').textContent = 'تم إرسال إشعار تجريبي.';
     };
 
     document.getElementById('save-loc').onclick = () => {
