@@ -6,18 +6,31 @@
   <title>القرآن الكريم — نور الإسلام</title>
   <link rel="stylesheet" href="./css/style.css" />
   <style>
-    .ayah-box {
-      padding: 12px;
-      border-bottom: 1px solid var(--gold-soft);
-      line-height: 2.1;
-      font-size: 1.25rem;
+    .mushaf-page {
+      line-height: 2.35;
+      font-size: 1.35rem;
+      text-align: justify;
+      padding: 16px;
     }
-    .ayah-box:last-child { border-bottom: none; }
+    .ayah-inline { display: inline; cursor: pointer; }
+    .ayah-inline.marked {
+      background: rgba(212, 175, 55, 0.24);
+      border-radius: 6px;
+      padding: 0 3px;
+    }
     .ayah-num {
       color: var(--gold);
       font-weight: 800;
-      font-size: 0.95rem;
-      margin-right: 6px;
+      font-size: 1rem;
+      margin: 0 4px;
+      display: inline-block;
+    }
+    .basmala {
+      text-align: center;
+      color: var(--gold);
+      font-size: 1.3rem;
+      margin-bottom: 12px;
+      font-weight: 700;
     }
     .surah-select {
       width: 100%;
@@ -43,7 +56,7 @@
       <div id="bookmark-info" style="color:var(--muted); font-size:0.85rem;"></div>
     </div>
 
-    <div class="card" id="quran-reader"></div>
+    <div class="card mushaf-page" id="quran-reader"></div>
   </div>
 
   <nav class="bottom-nav">
@@ -56,31 +69,76 @@
 
   <script src="./js/app.js"></script>
   <script>
-    let surahs = [];
+    const FALLBACK_SURAHS = [
+      {
+        number: 1,
+        name: 'الفاتحة',
+        ayahs: [
+          'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+          'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
+          'الرَّحْمَٰنِ الرَّحِيمِ',
+          'مَالِكِ يَوْمِ الدِّينِ',
+          'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
+          'اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ',
+          'صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ'
+        ]
+      }
+    ];
+
+    let surahs = FALLBACK_SURAHS;
+
+    function normalizeQuran(raw) {
+      if (!Array.isArray(raw)) return FALLBACK_SURAHS;
+      return raw
+        .map((s, i) => ({
+          number: Number(s.number ?? s.id ?? i + 1),
+          name: s.name || s.title || `سورة ${i + 1}`,
+          ayahs: Array.isArray(s.ayahs)
+            ? s.ayahs.map(a => (typeof a === 'string' ? a : (a.text || '')))
+            : []
+        }))
+        .filter(s => s.ayahs.length > 0)
+        .sort((a, b) => a.number - b.number);
+    }
 
     function renderSurah(index) {
       const s = surahs[index];
       if (!s) return;
-      const reader = document.getElementById('quran-reader');
-      reader.innerHTML = `
-        <h3 style="text-align:center; color:var(--gold); margin-bottom:10px;">سورة ${s.name}</h3>
-        ${s.ayahs.map((txt, i) => `
-          <div class="ayah-box" onclick="saveBookmark('${s.name}', ${i + 1})">
-            <span>${txt}</span>
-            <span class="ayah-num">﴿${i + 1}﴾</span>
-          </div>
-        `).join('')}
+      const last = JSON.parse(localStorage.getItem('noor_last_read') || 'null');
+      const showBasmala = s.number !== 1 && s.number !== 9;
+
+      document.getElementById('quran-reader').innerHTML = `
+        <h3 style="text-align:center; color:var(--gold); margin-bottom:6px;">سورة ${s.name}</h3>
+        ${showBasmala ? '<div class="basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>' : ''}
+        <div>
+          ${s.ayahs.map((txt, i) => {
+            const ayahNum = i + 1;
+            const isMarked = last && last.surah === s.name && last.ayah === ayahNum;
+            return `<span class="ayah-inline ${isMarked ? 'marked' : ''}" onclick="saveBookmark('${s.name}', ${ayahNum}, ${index})">${txt}<span class="ayah-num">﴿${ayahNum}﴾</span></span>`;
+          }).join(' ')}
+        </div>
       `;
     }
 
-    function saveBookmark(surah, ayah) {
+    window.saveBookmark = (surah, ayah, index) => {
       localStorage.setItem('noor_last_read', JSON.stringify({ surah, ayah }));
       document.getElementById('bookmark-info').textContent = `تم حفظ العلامة: سورة ${surah} — آية ${ayah}`;
-    }
+      renderSurah(index);
+    };
 
     async function initQuran() {
-      const res = await fetch('./js/data/quran.json');
-      surahs = await res.json();
+      try {
+        const res = await fetch('./js/data/quran.json');
+        if (res.ok) {
+          const normalized = normalizeQuran(await res.json());
+          if (normalized.length > 0) {
+            surahs = normalized;
+            document.getElementById('quran-mode').textContent =
+              normalized.length >= 114 ? 'المصحف كامل (114)' : `أوفلاين (${normalized.length})`;
+          }
+        }
+      } catch {}
+
       const select = document.getElementById('surah-select');
       select.innerHTML = surahs.map((s, idx) => `<option value="${idx}">${s.number}. ${s.name}</option>`).join('');
       select.onchange = () => renderSurah(Number(select.value));
