@@ -28,10 +28,11 @@ const AppState = {
       return JSON.parse(localStorage.getItem('noor_reminder')) || {
         enabled: true,
         intervalMinutes: 15,
-        message: REMINDER_MESSAGES[0]
+        message: REMINDER_MESSAGES[0],
+        adhanEnabled: true
       };
     } catch {
-      return { enabled: true, intervalMinutes: 15, message: REMINDER_MESSAGES[0] };
+      return { enabled: true, intervalMinutes: 15, message: REMINDER_MESSAGES[0], adhanEnabled: true };
     }
   },
   setReminderConfig(cfg) {
@@ -40,7 +41,60 @@ const AppState = {
   }
 };
 
-let reminderTimer = null;
+function playChimeSound(durationMs = 450) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 660;
+    gain.gain.value = 0.08;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    setTimeout(() => {
+      osc.stop();
+      ctx.close().catch(() => {});
+    }, durationMs);
+  } catch {}
+}
+
+function playAdhanPreview() {
+  const status = document.getElementById('rem-status');
+  const wav = new Audio('./audio/adhan.wav');
+  wav.play().catch(() => {
+    const mp3 = new Audio('./audio/adhan.mp3');
+    mp3.play().catch(() => {
+      playChimeSound(1200);
+      if (status) {
+        status.textContent = 'تم تشغيل نغمة تنبيه بديلة.';
+      }
+    });
+  });
+}
+
+async function requestDeviceLocationOnce() {
+  if (!('geolocation' in navigator)) return AppState.getLocation();
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const tzOffset = -new Date().getTimezoneOffset() / 60;
+        const loc = {
+          name: 'موقعي الحالي',
+          lat: Number(pos.coords.latitude.toFixed(4)),
+          lng: Number(pos.coords.longitude.toFixed(4)),
+          tz: tzOffset || 2
+        };
+        AppState.setLocation(loc);
+        resolve(loc);
+      },
+      () => resolve(AppState.getLocation()),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 3600000 }
+    );
+  });
+}
 
 async function requestNotificationPermission() {
   const capNotif = window.Capacitor?.Plugins?.LocalNotifications;
@@ -66,7 +120,8 @@ async function scheduleNativeReminders() {
     id: 'noor_dhikr_channel',
     name: 'أذكار وصلاة على النبي',
     importance: 5,
-    vibration: true
+    vibration: true,
+    sound: 'default'
   });
 
   const existing = await capNotif.getPending();
@@ -92,23 +147,33 @@ async function scheduleNativeReminders() {
   return true;
 }
 
-function showLocalReminder(customText) {
+async function showLocalReminder(customText) {
   const cfg = AppState.getReminderConfig();
   const body = customText || (cfg.message === 'ALL'
     ? REMINDER_MESSAGES[Math.floor(Math.random() * REMINDER_MESSAGES.length)]
     : cfg.message);
 
+  playChimeSound(450);
+
   const capNotif = window.Capacitor?.Plugins?.LocalNotifications;
   if (capNotif) {
-    capNotif.schedule({
+    await capNotif.createChannel({
+      id: 'noor_dhikr_channel',
+      name: 'أذكار وصلاة على النبي',
+      importance: 5,
+      vibration: true,
+      sound: 'default'
+    }).catch(() => {});
+
+    await capNotif.schedule({
       notifications: [{
-        id: 9999,
+        id: Math.floor(Date.now() % 100000),
         title: 'نور الإسلام',
         body,
         channelId: 'noor_dhikr_channel',
-        schedule: { at: new Date(Date.now() + 1000), allowWhileIdle: true }
+        schedule: { at: new Date(Date.now() + 500), allowWhileIdle: true }
       }]
-    }).catch(() => {});
+    });
     return;
   }
 
@@ -128,6 +193,7 @@ function showLocalReminder(customText) {
   }
 }
 
+let reminderTimer = null;
 function startReminderLoop() {
   if (reminderTimer) clearInterval(reminderTimer);
   const cfg = AppState.getReminderConfig();
