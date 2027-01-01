@@ -44,11 +44,52 @@ jobs:
             console.log("Saved surahs:", surahs.length);
           '
 
+      - name: Generate offline Adhan chime WAV
+        run: |
+          mkdir -p audio
+          node -e '
+            const fs = require("fs");
+            const sampleRate = 22050;
+            const durationSec = 4;
+            const totalSamples = sampleRate * durationSec;
+            const buffer = Buffer.alloc(44 + totalSamples * 2);
+
+            buffer.write("RIFF", 0);
+            buffer.writeUInt32LE(36 + totalSamples * 2, 4);
+            buffer.write("WAVE", 8);
+            buffer.write("fmt ", 12);
+            buffer.writeUInt32LE(16, 16);
+            buffer.writeUInt16LE(1, 20);
+            buffer.writeUInt16LE(1, 22);
+            buffer.writeUInt32LE(sampleRate, 24);
+            buffer.writeUInt32LE(sampleRate * 2, 28);
+            buffer.writeUInt16LE(2, 32);
+            buffer.writeUInt16LE(16, 34);
+            buffer.write("data", 36);
+            buffer.writeUInt32LE(totalSamples * 2, 40);
+
+            const notes = [440, 554.37, 659.25, 587.33];
+            for (let i = 0; i < totalSamples; i++) {
+              const t = i / sampleRate;
+              const noteIdx = Math.min(notes.length - 1, Math.floor(t / (durationSec / notes.length)));
+              const freq = notes[noteIdx];
+              const env = Math.min(1, (i % (sampleRate / 2)) / 600) * Math.exp(-0.7 * (t % 1));
+              const sample = Math.sin(2 * Math.PI * freq * t) * env * 0.35;
+              buffer.writeInt16LE(Math.max(-32768, Math.min(32767, Math.floor(sample * 32767))), 44 + i * 2);
+            }
+            fs.writeFileSync("audio/adhan.wav", buffer);
+          '
+
       - name: Prepare web assets folder (www)
         run: |
           mkdir -p www
           cp -r index.html quran.html azkar.html hadith.html tasbih.html qibla.html settings.html manifest.json sw.js css js www/ 2>/dev/null || true
-          if [ -f "pho.jpg" ]; then cp pho.jpg www/; fi
+          if [ -d "audio" ]; then cp -r audio www/; fi
+          if [ -f "pho.jpg" ]; then
+            cp pho.jpg www/
+          elif [ -f "assets/pho.jpg" ]; then
+            cp assets/pho.jpg www/pho.jpg
+          fi
 
       - name: Write Capacitor config pointing to www
         run: |
@@ -57,6 +98,12 @@ jobs:
             "appId": "com.nooralislam.app",
             "appName": "نور الإسلام",
             "webDir": "www",
+            "plugins": {
+              "LocalNotifications": {
+                "smallIcon": "ic_launcher",
+                "iconColor": "#D4AF37"
+              }
+            },
             "server": {
               "androidScheme": "https"
             }
@@ -74,31 +121,36 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y imagemagick
           ICON_SRC=""
-          if [ -f "pho.jpg" ]; then
-            ICON_SRC="pho.jpg"
-          elif [ -f "www/pho.jpg" ]; then
-            ICON_SRC="www/pho.jpg"
+          for candidate in "pho.jpg" "www/pho.jpg" "assets/pho.jpg"; do
+            if [ -f "$candidate" ]; then ICON_SRC="$candidate"; break; fi
+          done
+
+          if [ -z "$ICON_SRC" ]; then
+            echo "::error::pho.jpg not found!"
+            exit 1
           fi
 
-          if [ -n "$ICON_SRC" ]; then
-            RES_DIR="android/app/src/main/res"
-            for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
-              mkdir -p "$RES_DIR/$d"
-              convert "$ICON_SRC" -resize 48x48 "$RES_DIR/mipmap-mdpi/ic_launcher.png"
-              convert "$ICON_SRC" -resize 72x72 "$RES_DIR/mipmap-hdpi/ic_launcher.png"
-              convert "$ICON_SRC" -resize 96x96 "$RES_DIR/mipmap-xhdpi/ic_launcher.png"
-              convert "$ICON_SRC" -resize 144x144 "$RES_DIR/mipmap-xxhdpi/ic_launcher.png"
-              convert "$ICON_SRC" -resize 192x192 "$RES_DIR/mipmap-xxxhdpi/ic_launcher.png"
+          RES_DIR="android/app/src/main/res"
+          rm -rf "$RES_DIR/mipmap-anydpi-v26"
 
-              convert "$ICON_SRC" -resize 48x48 "$RES_DIR/mipmap-mdpi/ic_launcher_round.png"
-              convert "$ICON_SRC" -resize 72x72 "$RES_DIR/mipmap-hdpi/ic_launcher_round.png"
-              convert "$ICON_SRC" -resize 96x96 "$RES_DIR/mipmap-xhdpi/ic_launcher_round.png"
-              convert "$ICON_SRC" -resize 144x144 "$RES_DIR/mipmap-xxhdpi/ic_launcher_round.png"
-              convert "$ICON_SRC" -resize 192x192 "$RES_DIR/mipmap-xxxhdpi/ic_launcher_round.png"
-            done
-          fi
+          declare -A SIZES=(
+            ["mipmap-mdpi"]=48
+            ["mipmap-hdpi"]=72
+            ["mipmap-xhdpi"]=96
+            ["mipmap-xxhdpi"]=144
+            ["mipmap-xxxhdpi"]=192
+          )
 
-      - name: Ensure Notification permissions in AndroidManifest.xml
+          for d in "${!SIZES[@]}"; do
+            sz="${SIZES[$d]}"
+            mkdir -p "$RES_DIR/$d"
+            convert "$ICON_SRC" -auto-orient -resize "${sz}x${sz}!" "$RES_DIR/$d/ic_launcher.png"
+            convert "$ICON_SRC" -auto-orient -resize "${sz}x${sz}!" "$RES_DIR/$d/ic_launcher_round.png"
+            convert "$ICON_SRC" -auto-orient -resize "${sz}x${sz}!" "$RES_DIR/$d/ic_launcher_foreground.png"
+          done
+          ls -la "$RES_DIR"/mipmap-*/ic_launcher*.png
+
+      - name: Ensure Notification & Location permissions in AndroidManifest.xml
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           node -e '
@@ -109,7 +161,9 @@ jobs:
               "android.permission.POST_NOTIFICATIONS",
               "android.permission.SCHEDULE_EXACT_ALARM",
               "android.permission.VIBRATE",
-              "android.permission.WAKE_LOCK"
+              "android.permission.WAKE_LOCK",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.ACCESS_COARSE_LOCATION"
             ];
             for (const perm of perms) {
               const line = `<uses-permission android:name="${perm}" />`;
